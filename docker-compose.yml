@@ -1,38 +1,46 @@
-version: '3.2'
+version: '3.8'
 
 services:
-
-  frontend:
-    build: frontend
-    ports:
-      - 20080:80
-    volumes:
-      # Re-use local composer cache via host-volume
-      - ~/.composer-docker/cache:/root/.composer/cache:delegated
-      # Mount source-code for development
-      - ./:/app
-
   backend:
-    build: backend
-    ports:
-      - 21080:80
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
     volumes:
-      # Re-use local composer cache via host-volume
-      - ~/.composer-docker/cache:/root/.composer/cache:delegated
-      # Mount source-code for development
-      - ./:/app
+      - .:/app
+    networks:
+      - apple-net
+    depends_on:
+      - db
 
-  mysql:
-    image: mysql:5.7
+  db:
+    image: mysql:8.0
     environment:
-      - MYSQL_ROOT_PASSWORD=verysecret
-      - MYSQL_DATABASE=yii2advanced
-      - MYSQL_USER=yii2advanced
-      - MYSQL_PASSWORD=secret
+      MYSQL_ROOT_PASSWORD: admin
+      MYSQL_DATABASE: apple_task
+      MYSQL_USER: admin
+      MYSQL_PASSWORD: admin
+    ports:
+      - "3306:3306"
+    networks:
+      - apple-net
+    volumes:
+      - mysql_data:/var/lib/mysql
 
-  #pgsql:
-  #  image: postgres:9.5
-  #  environment:
-  #    - POSTGRES_DB=yii2advanced
-  #    - POSTGRES_USER=yii2advanced
-  #    - POSTGRES_PASSWORD=secret
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "8000:80"
+    volumes:
+      - .:/app
+      - ./docker/nginx/nginx.conf:/etc/nginx/conf.d/default.conf
+    depends_on:
+      - backend
+    networks:
+      - apple-net
+
+volumes:
+  mysql_data:
+
+networks:
+  apple-net:
+    driver: bridge
